@@ -1,6 +1,6 @@
 name: Convert VBS to PowerShell
 
-# Trigger whenever .vbs files are added or changed
+# Trigger whenever .vbs files are added 
 on:
   push:
     paths:
