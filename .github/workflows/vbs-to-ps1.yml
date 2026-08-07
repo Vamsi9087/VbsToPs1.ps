@@ -1,6 +1,6 @@
 name: Convert VBS to PowerShell
 
-# Trigger whenever .vbs files are added
+# Trigger whenever .vbs files are added or changed
 on:
   push:
     paths:
@@ -19,7 +19,7 @@ jobs:
       files: ${{ steps.set.outputs.files }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: List .vbs files
         id: set
@@ -40,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install PSScriptAnalyzer
         shell: pwsh
@@ -71,7 +71,7 @@ jobs:
           }
 
       - name: Upload converted file as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: converted-${{ matrix.file }}
           path: converted-ps1/*.ps1
@@ -83,14 +83,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all per-file artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           pattern: converted-*
           path: converted-ps1
           merge-multiple: true
 
       - name: Upload single merged artifact (.ps1 files only)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: converted-ps1-all
           path: converted-ps1/*.ps1
