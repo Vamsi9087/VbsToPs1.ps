@@ -1,0 +1,62 @@
+name: Convert VBS to PowerShell
+
+# Trigger whenever .vbs files are added or changed
+on:
+  push:
+    paths:
+      - '**/*.vbs'
+  workflow_dispatch:   # allows manual run from the Actions tab
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  convert:
+    runs-on: windows-latest   # native PowerShell 5.1 environment
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Run VBS to PS1 conversion script
+        shell: pwsh
+        run: |
+          ./scripts/Convert-VbsToPs1.ps1 -SourceFolder "legacy-vbs" -OutputFolder "converted-ps1"
+
+      - name: Lint converted PowerShell files
+        shell: pwsh
+        run: |
+          $results = Get-ChildItem -Path "converted-ps1" -Filter *.ps1 -Recurse |
+            ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName }
+          if ($results) {
+            $results | Format-Table -AutoSize
+            $results | Export-Csv -Path "converted-ps1/lint-report.csv" -NoTypeInformation
+          } else {
+            Write-Host "No lint issues found."
+          }
+
+      - name: Create Pull Request with converted files
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "Auto-convert VBS scripts to PowerShell"
+          branch: vbs-to-ps1-conversion
+          title: "Automated VBS → PowerShell conversion"
+          body: |
+            This PR was generated automatically by the `vbs-to-ps1.yml` workflow.
+
+            - Converted files are in `converted-ps1/`
+            - Lines the script could not confidently translate are marked with `# TODO: manual review`
+            - A PSScriptAnalyzer lint report is attached as `converted-ps1/lint-report.csv`
+
+            **Please review every file manually before merging.** This is a rule-based
+            conversion, not a semantic one — COM calls, complex error handling, and
+            custom functions will likely need hand fixes.
+          add-paths: |
+            converted-ps1/**
