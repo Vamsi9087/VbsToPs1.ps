@@ -39,7 +39,7 @@ $rules = @(
 
     # Variable declarations: Dim x, y, z  ->  $x = $null ; $y = $null ; $z = $null
     @{ Pattern = '^\s*Dim\s+(.+)$';                          Replace = { param($m)
-            ($m.Groups[1].Value -split '\s*,\s*') -join "`n" -replace '(\w+)', '$$1 = $null' } ; IsScript = $true }
+            ($m[1] -split '\s*,\s*') -join "`n" -replace '(\w+)', '$$1 = $null' } ; IsScript = $true }
 
     # MsgBox / WScript.Echo -> Write-Host
     @{ Pattern = 'MsgBox\s*\((.*?)\)';                        Replace = 'Write-Host $1' }
