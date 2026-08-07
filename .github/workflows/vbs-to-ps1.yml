@@ -5,7 +5,8 @@ on:
   push:
     paths:
       - '**/*.vbs'
-  workflow_dispatch:   # allows manual run from the Actions tab
+      - 'scripts/Convert-VbsToPs1.ps1'
+  workflow_dispatch:
 
 permissions:
   contents: write
