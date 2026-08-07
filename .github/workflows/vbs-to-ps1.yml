@@ -9,12 +9,34 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
+  # Build the matrix: one entry per .vbs file currently in legacy-vbs/
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.set.outputs.files }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: List .vbs files
+        id: set
+        shell: bash
+        run: |
+          files=$(find legacy-vbs -maxdepth 1 -name '*.vbs' -printf '%f\n' | sort | jq -R -s -c 'split("\n")[:-1]')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "Matrix files: $files"
+
   convert:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.files != '[]' }}
     runs-on: windows-latest   # native PowerShell 5.1 environment
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJson(needs.prepare.outputs.files) }}
 
     steps:
       - name: Checkout repository
@@ -25,12 +47,18 @@ jobs:
         run: |
           Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
 
+      - name: Stage single file for conversion
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "single-input" -Force | Out-Null
+          Copy-Item -Path "legacy-vbs/${{ matrix.file }}" -Destination "single-input/${{ matrix.file }}"
+
       - name: Run VBS to PS1 conversion script
         shell: pwsh
         run: |
-          ./scripts/Convert-VbsToPs1.ps1 -SourceFolder "legacy-vbs" -OutputFolder "converted-ps1"
+          ./scripts/Convert-VbsToPs1.ps1 -SourceFolder "single-input" -OutputFolder "converted-ps1"
 
-      - name: Lint converted PowerShell files
+      - name: Lint converted PowerShell file
         shell: pwsh
         run: |
           $results = Get-ChildItem -Path "converted-ps1" -Filter *.ps1 -Recurse |
@@ -42,22 +70,28 @@ jobs:
             Write-Host "No lint issues found."
           }
 
-      - name: Create Pull Request with converted files
-        uses: peter-evans/create-pull-request@v6
+      - name: Upload converted file as artifact
+        uses: actions/upload-artifact@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "Auto-convert VBS scripts to PowerShell"
-          branch: vbs-to-ps1-conversion
-          title: "Automated VBS → PowerShell conversion"
-          body: |
-            This PR was generated automatically by the `vbs-to-ps1.yml` workflow.
+          name: converted-${{ matrix.file }}
+          path: converted-ps1/**
+          if-no-files-found: error
 
-            - Converted files are in `converted-ps1/`
-            - Lines the script could not confidently translate are marked with `# TODO: manual review`
-            - A PSScriptAnalyzer lint report is attached as `converted-ps1/lint-report.csv`
+  # Merge every per-file artifact into one combined, downloadable artifact
+  merge:
+    needs: convert
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all per-file artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: converted-*
+          path: converted-ps1
+          merge-multiple: true
 
-            **Please review every file manually before merging.** This is a rule-based
-            conversion, not a semantic one — COM calls, complex error handling, and
-            custom functions will likely need hand fixes.
-          add-paths: |
-            converted-ps1/**
+      - name: Upload combined artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-ps1-all
+          path: converted-ps1/**
+          if-no-files-found: error
