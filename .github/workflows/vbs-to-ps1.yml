@@ -74,10 +74,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: converted-${{ matrix.file }}
-          path: converted-ps1/**
+          path: converted-ps1/*.ps1
           if-no-files-found: error
 
-  # Merge every per-file artifact into one combined, downloadable artifact
+  # Merge every per-file artifact into a single artifact (one zip, .ps1 files only)
   merge:
     needs: convert
     runs-on: ubuntu-latest
@@ -89,9 +89,9 @@ jobs:
           path: converted-ps1
           merge-multiple: true
 
-      - name: Upload combined artifact
+      - name: Upload single merged artifact (.ps1 files only)
         uses: actions/upload-artifact@v4
         with:
           name: converted-ps1-all
-          path: converted-ps1/**
+          path: converted-ps1/*.ps1
           if-no-files-found: error
